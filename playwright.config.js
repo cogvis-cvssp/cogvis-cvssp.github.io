@@ -10,7 +10,11 @@ module.exports = defineConfig({
   timeout: 120_000,
   retries: 0,
   reporter: [['list']],
-  use: { baseURL: BASE_URL || LOCAL },
+  use: {
+    baseURL: BASE_URL || LOCAL,
+    // SLOWMO=500 delays each browser action (ms); use with --headed to watch.
+    launchOptions: { slowMo: Number(process.env.SLOWMO) || 0 },
+  },
   webServer: BASE_URL ? undefined : {
     command: 'python3 -m http.server 8123',
     url: LOCAL + '/',

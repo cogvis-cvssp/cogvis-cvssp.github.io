@@ -61,6 +61,8 @@ for (const pagePath of pages) {
 
     await page.goto(pagePath, { waitUntil: 'load' });
     const pageUrl = page.url();
+    // HOLD_MS=5000 keeps each page open after loading so it can be inspected.
+    if (process.env.HOLD_MS) await page.waitForTimeout(Number(process.env.HOLD_MS));
 
     // --- anchors ---
     const anchors = await page.$$eval('a', as => as.map(a => ({
