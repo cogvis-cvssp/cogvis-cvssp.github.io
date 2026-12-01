@@ -1,0 +1,12 @@
+{
+  "name": "cogvis-cvssp-github-io",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:watch": "SKIP_EXTERNAL=1 SLOWMO=500 HOLD_MS=4000 playwright test --headed --workers=1",
+    "test:offline": "SKIP_EXTERNAL=1 playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}

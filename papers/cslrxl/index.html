@@ -189,6 +189,7 @@
     .pill-btn.filled { background: var(--blue); color: #fff; border-color: transparent; box-shadow: 0 2px 8px rgba(26,115,232,0.3); }
     .pill-btn.filled:hover { background: var(--blue-dark); box-shadow: 0 4px 12px rgba(26,115,232,0.35); }
     .pill-btn i, .pill-btn .ai { font-size: 1rem; }
+    .pill-btn.disabled { opacity: 0.55; cursor: default; pointer-events: none; }
     .soon-tag {
       font-size: 0.68rem;
       font-weight: 600;
@@ -605,15 +606,15 @@
   <p class="affil"><sup>1</sup>CVSSP, University of Surrey, United Kingdom&nbsp;&nbsp;·&nbsp;&nbsp;<sup>2</sup>Tavus</p>
 
   <div class="btn-row">
-    <a href="#" class="pill-btn filled">
-      <i class="fas fa-file-pdf"></i> Paper <span class="soon-tag">Coming soon</span>
-    </a>
+    <span class="pill-btn filled disabled" aria-disabled="true">
+      <i class="fas fa-file-pdf"></i> Paper (Coming Soon)
+    </span>
     <a href="https://huggingface.co/karahansahin/CSLR-XL" class="pill-btn" target="_blank" rel="noopener">
       <span style="font-size:1.05rem;">🤗</span> Dataset
     </a>
-    <a href="#" class="pill-btn">
-      <i class="fab fa-github"></i> Code <span class="soon-tag">Coming soon</span>
-    </a>
+    <span class="pill-btn disabled" aria-disabled="true">
+      <i class="fab fa-github"></i> Code (Coming Soon)
+    </span>
   </div>
 
 </div>

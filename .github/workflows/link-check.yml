@@ -1,0 +1,48 @@
+name: Link check
+
+# Runs the Playwright link test against the live GitHub Pages site.
+on:
+  schedule:
+    - cron: '0 7 * * 1' # every Monday 07:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - id: test
+        run: npx playwright test
+        env:
+          BASE_URL: https://cogvis-cvssp.github.io
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: test-results/
+
+      - name: Open or update an issue on failure
+        if: failure() && steps.test.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create link-check --color D93F0B --description "Broken links found by the weekly check" 2>/dev/null || true
+          body="The link check failed. See the run for the per-page list of broken links: $RUN_URL"
+          existing=$(gh issue list --label link-check --state open --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Still failing: $RUN_URL"
+          else
+            gh issue create --label link-check --title "Link check failing on the live site" --body "$body"
+          fi
