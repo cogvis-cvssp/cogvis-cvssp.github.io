@@ -1,4 +1,4 @@
-# Regenerates signgpt/publications.html from the SignGPT Project Publications
+# Regenerates signgpt/publications.html (and adds missing rows to publications.html) from the SignGPT Project Publications
 # Google Sheet and commits the result if it changed. The sheet is the source of
 # truth; see scripts/update_signgpt_publications.py.
 name: Sync SignGPT publications
@@ -32,13 +32,13 @@ jobs:
 
       - name: Commit and push if changed
         run: |
-          if git diff --quiet -- signgpt/publications.html; then
+          if git diff --quiet -- signgpt/publications.html publications.html; then
             echo "Publications already up to date."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add signgpt/publications.html
+          git add signgpt/publications.html publications.html
           git commit -m "SignGPT publications: sync from Google Sheet"
           git pull --rebase origin master
           git push origin HEAD:master

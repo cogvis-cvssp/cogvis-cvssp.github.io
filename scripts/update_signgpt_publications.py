@@ -11,6 +11,9 @@ this script once a day and commits the result if anything changed. To publish
 a sheet edit immediately, trigger that workflow from the repo's Actions tab
 ("Run workflow"), or run the script locally and commit.
 
+The main site list (``publications.html``) is hand-curated; the script only
+adds sheet rows missing from it (see ``update_root``).
+
 Usage:
     python3 scripts/update_signgpt_publications.py
 
@@ -218,6 +221,119 @@ def update_html(block: str) -> None:
         fh.write(content)
 
 
+# ---------------------------------------------------------------------------
+# Main site list (publications.html): add-missing-only
+# ---------------------------------------------------------------------------
+# The root page is hand-curated (thumbnails, project-page links, non-SignGPT
+# papers), so the sheet never rewrites it. Instead, any sheet row whose title
+# is not already on the page is inserted at the top of its year's list, inside
+# a marked auto-generated block that is rebuilt on every run. Rows already on
+# the page (matched by normalised title, ignoring the auto blocks) are skipped.
+
+ROOT_HTML = os.path.join(REPO_ROOT, "publications.html")
+AUTO_START = "<!-- PUBLICATIONS:AUTO:START (rows from the Google Sheet missing above; do not edit) -->"
+AUTO_END = "<!-- PUBLICATIONS:AUTO:END -->"
+AUTO_RE = re.compile(
+    r"[ \t]*" + re.escape(AUTO_START) + r".*?" + re.escape(AUTO_END) + r"[ \t]*\n*",
+    re.DOTALL,
+)
+ROOT_VENUE_CLASS = dict(VENUE_CLASS, WACV="venue-wacv", ARXIV="venue-arxiv")
+
+
+def norm_title(text: str) -> str:
+    text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def surname(name: str) -> str:
+    parts = name.replace(".", " ").split()
+    return parts[-1].lower() if parts else ""
+
+
+def root_authors(authors: str, group_surnames: set) -> str:
+    out = []
+    for name in (a.strip() for a in authors.split(",") if a.strip()):
+        esc = html.escape(name)
+        out.append(f"<strong>{esc}</strong>" if surname(name) in group_surnames else esc)
+    return ", ".join(out)
+
+
+def render_root_item(pub: dict, group_surnames: set) -> str:
+    venue_class = ROOT_VENUE_CLASS.get(pub["venue"].upper(), "")
+    label = html.escape(f'{pub["venue"]} {pub["year"]}'.strip())
+    cls = f"venue {venue_class}".strip()
+    links = []
+    for key, text, icon in (
+        ("paper_url", "Paper", "fa-solid fa-file-pdf"),
+        ("arxiv_url", "arXiv", "fa-solid fa-file-pdf"),
+        ("code_url", "Code", "fa-brands fa-github"),
+    ):
+        if pub[key]:
+            links.append(
+                f'<a href="{html.escape(pub[key])}" target="_blank" rel="noopener" '
+                f'class="btn btn-outline btn-xs"><i class="{icon}"></i> {text}</a>'
+            )
+    links_block = ""
+    if links:
+        joined = "\n          ".join(links)
+        links_block = f'\n        <div class="pub-links">\n          {joined}\n        </div>'
+    return f"""      <div class="pub-item">
+        <div class="pub-thumb"><i class="fa-solid fa-file-lines" style="font-size:1.4rem;color:#9e9e9e;"></i></div>
+        <div class="pub-body">
+          <div class="pub-title">{html.escape(pub["title"])}</div>
+          <div class="pub-authors">{root_authors(pub["authors"], group_surnames)}</div>
+          <div class="pub-meta"><span class="{cls}">{label}</span></div>
+        </div>{links_block}
+      </div>"""
+
+
+def update_root(pubs: list[dict]) -> None:
+    with open(ROOT_HTML, encoding="utf-8") as fh:
+        content = fh.read()
+
+    content = AUTO_RE.sub("", content)  # drop previous auto blocks, then rebuild
+    on_page = norm_title(content)
+    group_surnames = {
+        surname(html.unescape(m))
+        for m in re.findall(r"<strong>(.*?)</strong>", content)
+    }
+
+    missing = [p for p in pubs if p["year"] and norm_title(p["title"]) not in on_page]
+    by_year: "OrderedDict[str, list]" = OrderedDict()
+    for pub in missing:
+        by_year.setdefault(pub["year"], []).append(pub)
+
+    for year, items in by_year.items():
+        cards = "\n\n".join(render_root_item(p, group_surnames) for p in items)
+        block = f"      {AUTO_START}\n{cards}\n      {AUTO_END}\n\n"
+        head = re.compile(
+            r'(<div class="year-heading">' + re.escape(year) + r'</div>\s*'
+            r'<div class="pub-list">\n\n)'
+        )
+        if head.search(content):
+            content = head.sub(lambda m: m.group(1) + block, content, count=1)
+            continue
+        # No block for this year yet: create one in descending year order.
+        new_year = (
+            f'  <!-- ===== {year} ===== -->\n  <div class="year-block">\n'
+            f'    <div class="year-heading">{html.escape(year)}</div>\n'
+            f'    <div class="pub-list">\n\n{block}    </div>\n  </div>\n\n'
+        )
+        older = [
+            m for m in re.finditer(r'  <!-- ===== (\d{4}) ===== -->\n', content)
+            if m.group(1) < year
+        ]
+        if older:
+            pos = older[0].start()
+        else:
+            pos = content.index("</div>\n</section>", content.index('<div class="year-block">'))
+        content = content[:pos] + new_year + content[pos:]
+
+    with open(ROOT_HTML, "w", encoding="utf-8") as fh:
+        fh.write(content)
+    print(f"Root page: {len(missing)} missing publication(s) added from the sheet.")
+
+
 def main() -> None:
     print(f"Downloading Sheet1 from {CSV_URL}")
     csv_text = fetch_csv(CSV_URL)
@@ -229,6 +345,7 @@ def main() -> None:
     block = render_block(pubs)
     update_html(block)
     print(f"Updated {TARGET_HTML}")
+    update_root(pubs)
 
 
 if __name__ == "__main__":
